@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Врачебный навигатор | Status Morbi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: linear-gradient(135deg, #eef2f9 0%, #e2e8f2 100%);
+            min-height: 100vh;
+            padding: 24px;
+            overflow-x: auto;
+        }
+        .workspace { position: relative; min-height: calc(100vh - 140px); width: 100%; overflow: visible; }
+        @keyframes fadeSlide { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 20px; animation: fadeSlide 0.5s ease; }
+        .title-section h1 { font-size: 2.4rem; font-weight: 700; background: linear-gradient(135deg, #1a4d6f, #2c6e9e, #3d8fc7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .author-badge { background: linear-gradient(135deg, rgba(44,110,158,0.1), rgba(44,110,158,0.05)); padding: 8px 20px; border-radius: 40px; font-size: 0.85rem; color: #2c6e9e; font-weight: 500; margin-top: 8px; display: inline-block; backdrop-filter: blur(4px); }
+        .stats-badge { background: rgba(255,255,255,0.9); backdrop-filter: blur(10px); padding: 12px 28px; border-radius: 40px; font-weight: 600; color: #1f4e6e; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+        .btn-premium { background: white; border: none; padding: 12px 28px; border-radius: 40px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .btn-primary { background: linear-gradient(135deg, #2c6e9e, #1f5780); color: white; box-shadow: 0 8px 20px rgba(44,110,158,0.3); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(44,110,158,0.4); }
+        .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+        .room { position: absolute; background: linear-gradient(145deg, #f5f9ff 0%, #eef3fc 100%); border-radius: 24px; box-shadow: 0 20px 35px -12px rgba(0,0,0,0.25); border: 2px solid rgba(100,150,200,0.3); transition: box-shadow 0.2s; overflow: hidden; cursor: default; }
+        .room:hover { box-shadow: 0 25px 45px -12px rgba(0,0,0,0.35); }
+        .room-header { background: linear-gradient(135deg, #e8f0fa, #dde6f2); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #cbdae6; cursor: move; user-select: none; }
+        .room-name { font-weight: 700; font-size: 1.2rem; color: #1f3b4c; }
+        .room-controls { display: flex; gap: 8px; }
+        .icon-btn { background: rgba(255,255,255,0.8); border: none; width: 32px; height: 32px; border-radius: 20px; cursor: pointer; font-size: 1.1rem; transition: all 0.2s; }
+        .icon-btn:hover { background: white; transform: scale(1.05); }
+        .beds-floor { padding: 20px; min-height: 280px; background: repeating-linear-gradient(45deg, #f0f4fa 0px, #f0f4fa 2px, #f8fafd 2px, #f8fafd 8px); position: relative; }
+        .bed { position: absolute; background: linear-gradient(145deg, #ffffff, #f8fafc); border-radius: 16px; padding: 12px 10px; min-width: 140px; text-align: center; cursor: grab; transition: box-shadow 0.1s, transform 0.1s; box-shadow: 0 6px 14px rgba(0,0,0,0.1); border: 1px solid rgba(100,150,200,0.3); backdrop-filter: blur(2px); position: relative; z-index: 1; }
+        .bed:active { cursor: grabbing; }
+        .bed:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.15); border-color: #2c6e9e; z-index: 10; }
+        .bed-patient { font-weight: 600; font-size: 0.85rem; background: linear-gradient(135deg, #eef2fa, #ffffff); padding: 6px 10px; border-radius: 30px; margin: 6px 0; color: #1f5e8c; word-break: break-word; cursor: pointer; transition: all 0.2s; }
+        .bed-patient:hover { background: linear-gradient(135deg, #e5ecf5, #eef2fa); transform: scale(1.01); }
+        .bed-empty { color: #8ba5c0; font-size: 0.75rem; font-style: italic; }
+        .bed-btn { background: linear-gradient(135deg, #eef2fc, #e5ecf5); border: none; padding: 6px 12px; border-radius: 30px; font-size: 0.7rem; font-weight: 500; cursor: pointer; margin-top: 6px; transition: all 0.2s; width: 100%; }
+        .bed-btn:hover { background: #2c6e9e; color: white; }
+        .delete-bed { position: absolute; top: -8px; right: -8px; background: #ff6b6b; color: white; border: none; width: 22px; height: 22px; border-radius: 30px; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity 0.2s; }
+        .bed:hover .delete-bed { opacity: 1; }
+        .resize-handle { position: absolute; bottom: 0; right: 0; width: 20px; height: 20px; background: linear-gradient(135deg, transparent 50%, rgba(44,110,158,0.4) 50%); cursor: nw-resize; border-radius: 0 0 20px 0; }
+        
+        .notification-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            min-width: 24px;
+            height: 24px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: white;
+            z-index: 20;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            padding: 0 6px;
+        }
+        .notification-green { background: #2ecc71; }
+        .notification-yellow { background: #f1c40f; color: #2c3e50; }
+        .notification-red { background: #e74c3c; }
+        
+        .bed-tooltip {
+            position: fixed;
+            background: white;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            border: 1px solid #cbdae6;
+            z-index: 1000;
+            pointer-events: none;
+            width: auto;
+            max-width: min(95vw, 420px);
+            max-height: 80vh;
+            overflow-x: auto;
+            overflow-y: auto;
+            font-size: 0.7rem;
+            line-height: 1.35;
+        }
+        .bed-tooltip::-webkit-scrollbar { width: 4px; height: 4px; }
+        .tooltip-header { border-bottom: 1px solid #2c6e9e; padding-bottom: 6px; margin-bottom: 8px; }
+        .tooltip-header h3 { color: #1f5780; font-size: 0.8rem; font-weight: 700; }
+        .tooltip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+        .tooltip-card { flex: 1 1 180px; min-width: 160px; background: #f8fafd; border-radius: 8px; padding: 6px; }
+        .tooltip-card-title { font-weight: 700; font-size: 0.7rem; color: #2c6e9e; margin-bottom: 5px; padding-bottom: 3px; border-bottom: 1px solid #e2eaf1; }
+        .tooltip-row { display: flex; justify-content: space-between; padding: 3px 0; gap: 8px; border-bottom: 1px solid #eef2f8; font-size: 0.65rem; }
+        .tooltip-label { font-weight: 600; color: #5a6f85; min-width: 55px; font-size: 0.65rem; }
+        .tooltip-value { color: #1f3b4c; text-align: right; flex: 1; }
+        .tooltip-badge { display: inline-block; padding: 2px 6px; border-radius: 10px; font-size: 0.65rem; font-weight: 600; }
+        .tooltip-badge.normal { background: #d4edda; color: #155724; }
+        .analysis-mini { background: white; border-radius: 6px; padding: 4px 6px; margin-bottom: 5px; border-left: 2px solid #e67e22; font-size: 0.65rem; }
+        .analysis-mini-name { font-weight: 700; color: #e67e22; }
+        .analysis-mini-values { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
+        .analysis-mini-values span { background: #f0f2f5; padding: 1px 6px; border-radius: 8px; font-size: 0.6rem; }
+        .text-mini { background: white; border-radius: 6px; padding: 4px 6px; font-size: 0.65rem; line-height: 1.35; max-height: 80px; overflow-y: auto; }
+        
+        @media (max-width: 768px) {
+            body { padding: 12px; }
+            .room { position: relative !important; margin-bottom: 20px; }
+            .workspace { display: flex; flex-direction: column; gap: 20px; }
+            .bed-tooltip { max-width: 95vw; padding: 8px; }
+            .tooltip-card { min-width: 100%; }
+        }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 2000; animation: fadeSlide 0.2s ease; }
+        .patient-card {
+            background: white;
+            width: 90%;
+            max-width: 1300px;
+            max-height: 90vh;
+            border-radius: 32px;
+            overflow-y: auto;
+            padding: 32px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        .patient-card::-webkit-scrollbar { width: 8px; }
+        .patient-card::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 10px; }
+        .patient-card::-webkit-scrollbar-thumb { background: #2c6e9e; border-radius: 10px; }
+        
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; padding-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
+        .patient-name { font-size: 1.8rem; font-weight: 700; background: linear-gradient(135deg, #1a4d6f, #2c6e9e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .close-btn { background: none; border: none; font-size: 28px; cursor: pointer; color: #94a3b8; transition: all 0.2s; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+        .close-btn:hover { background: #f1f5f9; color: #e74c3c; }
+        
+        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-bottom: 24px; }
+        .form-card { background: #f8fafc; border-radius: 20px; padding: 20px; border: 1px solid #e2e8f0; transition: all 0.2s; }
+        .form-card:hover { border-color: #2c6e9e; box-shadow: 0 4px 12px rgba(44,110,158,0.1); }
+        .form-card-title { font-weight: 700; font-size: 1rem; color: #1e4a6e; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; border-left: 3px solid #2c6e9e; padding-left: 12px; }
+        .form-card-full { grid-column: span 2; }
+        
+        .vitals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        .vital-item { background: white; border-radius: 12px; padding: 12px; border: 1px solid #e2e8f0; }
+        .vital-item label { font-weight: 600; font-size: 0.75rem; color: #5a6f85; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .vital-item input { width: 100%; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.9rem; transition: all 0.2s; }
+        .vital-item input:focus { outline: none; border-color: #2c6e9e; box-shadow: 0 0 0 3px rgba(44,110,158,0.1); }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 12px 0;
+        }
+        .data-table th {
+            background: #f1f5f9;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.75rem;
+            color: #1e4a6e;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .data-table td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+        .data-table input, .data-table select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .data-table input:focus, .data-table select:focus { outline: none; border-color: #2c6e9e; }
+        
+        .status-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .status-normal { background: #d4edda; color: #155724; }
+        .btn-table { background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 8px; font-size: 1rem; transition: all 0.2s; }
+        .btn-table:hover { background: #f1f5f9; }
+        
+        textarea { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; font-family: inherit; resize: vertical; font-size: 0.85rem; transition: all 0.2s; }
+        textarea:focus { outline: none; border-color: #2c6e9e; }
+        
+        .add-row-btn {
+            background: linear-gradient(135deg, #eef2fc, #e5ecf5);
+            border: none;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            margin-top: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .add-row-btn:hover { background: #2c6e9e; color: white; transform: translateY(-1px); }
+        
+        .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 28px; padding-top: 20px; border-top: 2px solid #e2e8f0; }
+        
+        /* Автодополнение */
+        .autocomplete-list {
+            position: absolute;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .autocomplete-item {
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        .autocomplete-item:hover { background: #f1f5f9; }
+        
+        @media (max-width: 900px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .form-card-full { grid-column: span 1; }
+            .patient-card { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+<div style="max-width: 1800px; margin: 0 auto;">
+    <div class="header">
+        <div class="title-section">
+            <h1>🏥 Врачебный навигатор</h1>
+            <div class="author-badge">👨‍⚕️ Автор: Андрюшин Алексей Сергеевич | Status Morbi</div>
+        </div>
+        <div class="stats-badge" id="statsCounter">👥 Пациентов: 0</div>
+    </div>
+    <div style="margin-bottom: 20px;">
+        <button class="btn-premium btn-primary" id="addRoomBtn">➕ Добавить палату</button>
+    </div>
+    <div class="workspace" id="workspace"></div>
+</div>
+
+<script>
+    const analyticsReference = {
+        "Лейкоциты": { norm: "4.0-9.0 ×10⁹/л" }, "Эритроциты": { norm: "3.8-5.1 ×10¹²/л" },
+        "Гемоглобин": { norm: "120-160 г/л" }, "Тромбоциты": { norm: "180-320 ×10⁹/л" },
+        "АСТ": { norm: "10-40 Ед/л" }, "АЛТ": { norm: "7-41 Ед/л" },
+        "Билирубин": { norm: "3.4-20.5 мкмоль/л" }, "Мочевина": { norm: "2.5-8.3 ммоль/л" },
+        "Креатинин": { norm: "44-104 мкмоль/л" }, "С-реактивный белок": { norm: "<5 мг/л" },
+        "Глюкоза": { norm: "3.9-5.5 ммоль/л" }, "Лейкоциты в моче": { norm: "0-5 в п/зр" },
+        "Другое": { norm: "----" }
+    };
+    
+    // Хранилище для автодополнения
+    let researchHistory = JSON.parse(localStorage.getItem("research_history") || "[]");
+    let prescriptionHistory = JSON.parse(localStorage.getItem("prescription_history") || "[]");
+    
+    function saveHistory() {
+        localStorage.setItem("research_history", JSON.stringify(researchHistory.slice(0, 50)));
+        localStorage.setItem("prescription_history", JSON.stringify(prescriptionHistory.slice(0, 50)));
+    }
+    
+    function addToHistory(historyArray, value) {
+        if(!value || value.trim() === "") return;
+        let idx = historyArray.indexOf(value);
+        if(idx !== -1) historyArray.splice(idx, 1);
+        historyArray.unshift(value);
+        saveHistory();
+    }
+
+    let rooms = [], nextRoomId = 1, nextBedId = 1, activeTooltip = null, tooltipTimeout = null;
+    
+    function getToday() { return new Date().toISOString().split('T')[0]; }
+    
+    function getNotifications(patient) {
+        if(!patient?.notes) return { green: 0, yellow: false, red: false };
+        const today = getToday();
+        let greenCount = 0;
+        let yellowCount = 0;
+        let redCount = 0;
+        
+        // Только невыполненные исследования на сегодня
+        patient.notes.research?.forEach(r => {
+            if(r.date === today && r.name && !r.done) greenCount++;
+        });
+        
+        // Только невыполненные назначения с датой окончания
+        patient.notes.prescriptions?.forEach(p => {
+            if(p.endDate && p.medicine && !p.done) {
+                if(p.endDate === today) yellowCount++;
+                else if(p.endDate < today) redCount++;
+            }
+        });
+        
+        return { green: greenCount, yellow: yellowCount > 0, red: redCount > 0 };
+    }
+    
+    function createDefaultNotes() {
+        return {
+            analytics: { status: "normal", deviations: [] },
+            research: [], prescriptions: [], treatment: "", doctorNotes: "", complaints: "",
+            vitals: { maxAD: "", maxADDate: "", maxTemp: "", maxTempDate: "", diuresis: "", diuresisDate: "", heartRate: "", spo2: "", drains: [{ name: "Дренаж 1", value: "", date: getToday() }], customFields: [] }
+        };
+    }
+    
+    function loadData() {
+        const saved = localStorage.getItem("medspace_final_v19");
+        if(saved) {
+            try {
+                const data = JSON.parse(saved);
+                rooms = data.rooms || [];
+                nextRoomId = data.nextRoomId || 1;
+                nextBedId = data.nextBedId || 1;
+                for(let room of rooms) {
+                    if(!room.x) room.x = 50; if(!room.y) room.y = 50;
+                    if(!room.width) room.width = 480; if(!room.height) room.height = 380;
+                    for(let bed of room.beds) {
+                        if(!bed.x) bed.x = 20; if(!bed.y) bed.y = 20;
+                        if(bed.patient && !bed.patient.notes) bed.patient.notes = createDefaultNotes();
+                    }
+                }
+            } catch(e) {}
+        }
+        if(rooms.length === 0) {
+            rooms = [{ id: nextRoomId++, name: "Палата 101", beds: [{ id: nextBedId++, patient: null, x: 20, y: 20 }, { id: nextBedId++, patient: null, x: 180, y: 20 }, { id: nextBedId++, patient: null, x: 20, y: 140 }], x: 50, y: 50, width: 480, height: 380 },
+                     { id: nextRoomId++, name: "Палата 102", beds: [{ id: nextBedId++, patient: null, x: 20, y: 20 }, { id: nextBedId++, patient: null, x: 180, y: 20 }], x: 570, y: 50, width: 480, height: 380 }];
+        }
+    }
+    
+    function saveToLocal() { localStorage.setItem("medspace_final_v19", JSON.stringify({ rooms, nextRoomId, nextBedId })); }
+    function updateStats() { document.getElementById('statsCounter').innerHTML = `👥 Пациентов: ${rooms.reduce((s, r) => s + r.beds.filter(b => b.patient?.fio).length, 0)}`; }
+    function addRoom() { let name = prompt("Название палаты:", `Палата ${rooms.length+1}`); if(name) rooms.push({ id: nextRoomId++, name, beds: [], x: 50 + (rooms.length * 60) % 700, y: 50 + Math.floor(rooms.length / 3) * 100, width: 480, height: 380 }); saveToLocal(); renderWorkspace(); }
+    function removeRoom(id) { if(confirm("Удалить палату?")) rooms = rooms.filter(r => r.id !== id); saveToLocal(); renderWorkspace(); }
+    function addBedToRoom(rid) { let room = rooms.find(r => r.id === rid); if(room) room.beds.push({ id: nextBedId++, patient: null, x: 20, y: 20 }); saveToLocal(); renderWorkspace(); }
+    function removeBed(rid, bid) { let room = rooms.find(r => r.id === rid); if(room) room.beds = room.beds.filter(b => b.id !== bid); saveToLocal(); renderWorkspace(); }
+    
+    function showTooltip(e, patient) {
+        if(tooltipTimeout) clearTimeout(tooltipTimeout);
+        if(activeTooltip) { activeTooltip.remove(); activeTooltip = null; }
+        if(!patient?.fio) return;
+        let notes = patient.notes;
+        let html = `<div class="tooltip-header"><h3>🩺 ${escapeHtml(patient.fio)}</h3></div><div class="tooltip-grid">`;
+        
+        html += `<div class="tooltip-card"><div class="tooltip-card-title">🧪 Анализы</div>`;
+        if(notes.analytics.deviations.length) {
+            notes.analytics.deviations.slice(0, 5).forEach(d => {
+                html += `<div class="analysis-mini"><div class="analysis-mini-name">${escapeHtml(d.name)}</div><div class="analysis-mini-values"><span>${escapeHtml(d.value || "—")}</span><span>${escapeHtml(d.norm || "—")}</span></div></div>`;
+            });
+            if(notes.analytics.deviations.length > 5) html += `<div style="text-align:center;">+${notes.analytics.deviations.length-5}</div>`;
+        } else html += `<span class="tooltip-badge normal">✅ Все в норме</span>`;
+        html += `</div>`;
+        
+        html += `<div class="tooltip-card"><div class="tooltip-card-title">📊 Витальные</div>`;
+        if(notes.vitals.maxAD) html += `<div class="tooltip-row"><span>АД:</span><span>${escapeHtml(notes.vitals.maxAD)}</span></div>`;
+        if(notes.vitals.maxTemp) html += `<div class="tooltip-row"><span>Т°:</span><span>${escapeHtml(notes.vitals.maxTemp)}</span></div>`;
+        if(notes.vitals.heartRate) html += `<div class="tooltip-row"><span>ЧСС:</span><span>${escapeHtml(notes.vitals.heartRate)}</span></div>`;
+        if(notes.vitals.spo2) html += `<div class="tooltip-row"><span>SpO₂:</span><span>${escapeHtml(notes.vitals.spo2)}%</span></div>`;
+        if(notes.vitals.diuresis) html += `<div class="tooltip-row"><span>Диурез:</span><span>${escapeHtml(notes.vitals.diuresis)}</span></div>`;
+        notes.vitals.drains.slice(0, 2).forEach(d => { if(d.name) html += `<div class="tooltip-row"><span>🚰${escapeHtml(d.name)}:</span><span>${escapeHtml(d.value)}</span></div>`; });
+        html += `</div>`;
+        
+        if(notes.research.length || notes.prescriptions.length) {
+            html += `<div class="tooltip-card"><div class="tooltip-card-title">📋 Исслед./Назнач.</div>`;
+            if(notes.research.length) notes.research.slice(0, 2).forEach(r => { if(r.name && !r.done) html += `<div class="tooltip-row"><span>${escapeHtml(r.name)}:</span><span>${escapeHtml(r.result || "—")}</span></div>`; });
+            if(notes.prescriptions.length) notes.prescriptions.slice(0, 2).forEach(p => { if(p.medicine && !p.done) html += `<div class="tooltip-row"><span>💊${escapeHtml(p.medicine)}:</span><span>${escapeHtml(p.dosage || "—")}</span></div>`; });
+            html += `</div>`;
+        }
+        
+        html += `</div>`;
+        let tip = document.createElement('div'); tip.className = 'bed-tooltip'; tip.innerHTML = html;
+        document.body.appendChild(tip);
+        let rect = tip.getBoundingClientRect();
+        let left = e.clientX + 10, top = e.clientY - rect.height/2;
+        if(left + rect.width > window.innerWidth - 5) left = e.clientX - rect.width - 10;
+        if(left < 5) left = 5;
+        if(top < 5) top = 5;
+        if(top + rect.height > window.innerHeight - 5) top = window.innerHeight - rect.height - 5;
+        tip.style.left = left + 'px'; tip.style.top = top + 'px';
+        activeTooltip = tip;
+    }
+    function hideTooltip() { if(tooltipTimeout) clearTimeout(tooltipTimeout); tooltipTimeout = setTimeout(() => { if(activeTooltip) { activeTooltip.remove(); activeTooltip = null; } }, 100); }
+    
+    function addPatientToBed(rid, bid, skipPrompt) {
+        let room = rooms.find(r => r.id === rid), bed = room?.beds.find(b => b.id === bid);
+        if(!bed) return;
+        let fio = bed.patient?.fio;
+        if(!skipPrompt || !fio) { fio = prompt("ФИО пациента:", fio || ""); if(!fio) return; }
+        if(!bed.patient) bed.patient = { fio, notes: createDefaultNotes() };
+        else bed.patient.fio = fio;
+        saveToLocal(); renderWorkspace(); openPatientModal(rid, bid);
+    }
+    
+    function setupAutocomplete(input, historyArray, onSelect) {
+        let currentList = null;
+        input.addEventListener('input', function(e) {
+            if(currentList) currentList.remove();
+            let val = this.value.toLowerCase();
+            if(!val.trim()) return;
+            let matches = historyArray.filter(item => item.toLowerCase().includes(val)).slice(0, 8);
+            if(matches.length === 0) return;
+            let rect = this.getBoundingClientRect();
+            currentList = document.createElement('div');
+            currentList.className = 'autocomplete-list';
+            currentList.style.position = 'absolute';
+            currentList.style.top = rect.bottom + 'px';
+            currentList.style.left = rect.left + 'px';
+            currentList.style.width = rect.width + 'px';
+            matches.forEach(match => {
+                let item = document.createElement('div');
+                item.className = 'autocomplete-item';
+                item.textContent = match;
+                item.onclick = () => {
+                    input.value = match;
+                    if(onSelect) onSelect(match);
+                    if(currentList) currentList.remove();
+                };
+                currentList.appendChild(item);
+            });
+            document.body.appendChild(currentList);
+            
+            let closeHandler = (e) => { if(e.target !== input && currentList) currentList.remove(); document.removeEventListener('click', closeHandler); };
+            setTimeout(() => document.addEventListener('click', closeHandler), 100);
+        });
+    }
+    
+    function openPatientModal(rid, bid) {
+        let room = rooms.find(r => r.id === rid), bed = room?.beds.find(b => b.id === bid);
+        if(!bed?.patient) return;
+        let p = bed.patient, notes = p.notes;
+        let modal = document.createElement('div'); modal.className = 'modal-overlay';
+        modal.onclick = e => { if(e.target === modal) modal.remove(); };
+        modal.innerHTML = `
+            <div class="patient-card">
+                <div class="card-header">
+                    <h2 class="patient-name">🩺 ${escapeHtml(p.fio)}</h2>
+                    <button class="close-btn" onclick="this.closest('.modal-overlay').remove()">✕</button>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-card form-card-full">
+                        <div class="form-card-title">💬 Жалобы пациента</div>
+                        <textarea id="complaints" rows="2" placeholder="Опишите жалобы...">${escapeHtml(notes.complaints)}</textarea>
+                    </div>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-card">
+                        <div class="form-card-title">🧪 Лабораторные анализы</div>
+                        <div style="margin-bottom:12px; display:flex; gap:10px;">
+                            <button id="setNormal" class="btn-premium btn-sm" style="background:#d4edda;">✅ Все в норме</button>
+                            <button id="setAbnormal" class="btn-premium btn-sm" style="background:#fff3e0;">⚠️ Есть отклонения</button>
+                        </div>
+                        <div id="analyticsContainer"></div>
+                    </div>
+                    
+                    <div class="form-card">
+                        <div class="form-card-title">📊 Витальные показатели</div>
+                        <div class="vitals-grid">
+                            <div class="vital-item"><label>АД макс (мм рт.ст.)</label><input type="text" id="ad" value="${escapeHtml(notes.vitals.maxAD)}" placeholder="120/80"></div>
+                            <div class="vital-item"><label>Дата АД</label><input type="date" id="adDate" value="${notes.vitals.maxADDate || ''}"></div>
+                            <div class="vital-item"><label>Температура макс (°C)</label><input type="text" id="temp" value="${escapeHtml(notes.vitals.maxTemp)}" placeholder="36.6"></div>
+                            <div class="vital-item"><label>Дата Т°</label><input type="date" id="tempDate" value="${notes.vitals.maxTempDate || ''}"></div>
+                            <div class="vital-item"><label>ЧСС (уд/мин)</label><input type="text" id="heartRate" value="${escapeHtml(notes.vitals.heartRate || '')}" placeholder="60-100"></div>
+                            <div class="vital-item"><label>SpO₂ (%)</label><input type="text" id="spo2" value="${escapeHtml(notes.vitals.spo2 || '')}" placeholder="95-100"></div>
+                            <div class="vital-item"><label>Диурез (мл/сут)</label><input type="text" id="diuresis" value="${escapeHtml(notes.vitals.diuresis)}" placeholder="1200"></div>
+                            <div class="vital-item"><label>Дата диуреза</label><input type="date" id="diuresisDate" value="${notes.vitals.diuresisDate || ''}"></div>
+                        </div>
+                        <div style="margin-top:16px;"><label style="font-weight:600; font-size:0.8rem;">🚰 Дренажи</label><div id="drainsList"></div><button id="addDrain" class="add-row-btn">+ Добавить дренаж</button></div>
+                        <div style="margin-top:16px;"><label style="font-weight:600; font-size:0.8rem;">📎 Дополнительные показатели</label><div id="customList"></div><button id="addCustom" class="add-row-btn">+ Добавить показатель</button></div>
+                    </div>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-card">
+                        <div class="form-card-title">🔬 Исследования / Процедуры</div>
+                        <table class="data-table"><thead>汽<th>Дата</th><th>Название</th><th>Результат</th><th>Статус</th><th></th> </thead><tbody id="researchBody"></tbody> </table>
+                        <button id="addResearch" class="add-row-btn">+ Добавить исследование</button>
+                    </div>
+                    
+                    <div class="form-card">
+                        <div class="form-card-title">💊 Назначения (с датой окончания)</div>
+                        <table class="data-table"><thead>汽<th>Препарат</th><th>Дозировка</th><th>Дата окончания</th><th>Вып.</th><th></th> </thead><tbody id="prescBody"></tbody> </table>
+                        <button id="addPresc" class="add-row-btn">+ Добавить назначение</button>
+                    </div>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-card">
+                        <div class="form-card-title">📝 Схема лечения</div>
+                        <textarea id="treatment" rows="2" placeholder="Общая схема терапии...">${escapeHtml(notes.treatment)}</textarea>
+                    </div>
+                    <div class="form-card">
+                        <div class="form-card-title">📋 Заметки врача</div>
+                        <textarea id="doctorNotes" rows="2" placeholder="Конфиденциальные заметки...">${escapeHtml(notes.doctorNotes)}</textarea>
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button id="saveBtn" class="btn-premium btn-primary">💾 Сохранить изменения</button>
+                    <button id="closeBtn" class="btn-premium">Закрыть</button>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+        
+        function renderAnalytics() {
+            let container = document.getElementById('analyticsContainer');
+            if(notes.analytics.status === 'normal') { container.innerHTML = '<div class="status-normal status-badge" style="padding:15px; text-align:center;">✅ Все лабораторные показатели в пределах референсных значений</div>'; return; }
+            let options = Object.keys(analyticsReference).map(k => `<option value="${k}">${k}</option>`).join('');
+            let html = `<table class="data-table"><thead>汽<th>Показатель</th><th>Значение</th><th>Норма</th><th>Комм.</th><th></th> </thead><tbody id="deviationBody">`;
+            notes.analytics.deviations.forEach((d, i) => {
+                let isOther = d.name === "Другое" || !analyticsReference[d.name];
+                html += `<tr id="devRow_${i}">
+                    <td>
+                        <select class="devSelect" data-idx="${i}" style="width:100%;">${options}<option value="Другое" ${isOther ? 'selected' : ''}>Другое (ввести вручную)</option></select>
+                        ${isOther ? `<input type="text" class="devNameCustom" data-idx="${i}" value="${escapeHtml(d.name === "Другое" ? "" : d.name)}" placeholder="Введите показатель" style="margin-top:6px; width:100%;">` : ''}
+                     </td>
+                     <td><input type="text" class="devValue" data-idx="${i}" value="${escapeHtml(d.value)}" placeholder="значение"></td>
+                     <td><input type="text" class="devNorm" data-idx="${i}" value="${escapeHtml(d.norm)}" placeholder="норма"></td>
+                     <td><input type="text" class="devComment" data-idx="${i}" value="${escapeHtml(d.comment)}" placeholder="комментарий"></td>
+                     <td><button class="btn-table delDev" data-idx="${i}">🗑️</button></td>
+                 </tr>`;
+            });
+            html += `</tbody></table><button id="addDeviation" class="add-row-btn">+ Добавить отклонение</button>`;
+            container.innerHTML = html;
+            
+            document.querySelectorAll('.devSelect').forEach(sel => {
+                let idx = parseInt(sel.dataset.idx);
+                let currentName = notes.analytics.deviations[idx].name;
+                if(analyticsReference[currentName]) sel.value = currentName;
+                else sel.value = "Другое";
+                sel.onchange = (e) => { 
+                    let idx2 = parseInt(e.target.dataset.idx); 
+                    let selectedName = e.target.value;
+                    notes.analytics.deviations[idx2].name = selectedName;
+                    if(analyticsReference[selectedName]) notes.analytics.deviations[idx2].norm = analyticsReference[selectedName].norm;
+                    saveToLocal(); 
+                    renderAnalytics(); 
+                };
+            });
+            document.querySelectorAll('.devNameCustom').forEach(inp => inp.onchange = (e) => { let idx = parseInt(e.target.dataset.idx); notes.analytics.deviations[idx].name = e.target.value; saveToLocal(); });
+            document.querySelectorAll('.devValue').forEach(inp => inp.onchange = (e) => { let idx = parseInt(e.target.dataset.idx); notes.analytics.deviations[idx].value = e.target.value; saveToLocal(); });
+            document.querySelectorAll('.devNorm').forEach(inp => inp.onchange = (e) => { let idx = parseInt(e.target.dataset.idx); notes.analytics.deviations[idx].norm = e.target.value; saveToLocal(); });
+            document.querySelectorAll('.devComment').forEach(inp => inp.onchange = (e) => { let idx = parseInt(e.target.dataset.idx); notes.analytics.deviations[idx].comment = e.target.value; saveToLocal(); });
+            document.querySelectorAll('.delDev').forEach(btn => btn.onclick = () => { notes.analytics.deviations.splice(parseInt(btn.dataset.idx), 1); saveToLocal(); renderAnalytics(); });
+            document.getElementById('addDeviation').onclick = () => { notes.analytics.deviations.push({ name: "Лейкоциты", value: "", norm: analyticsReference["Лейкоциты"].norm, comment: "" }); saveToLocal(); renderAnalytics(); };
+        }
+        
+        function renderDrains() {
+            let container = document.getElementById('drainsList'); if(!container) return;
+            container.innerHTML = '';
+            notes.vitals.drains.forEach((d, i) => {
+                let div = document.createElement('div'); div.style.display = 'flex'; div.style.gap = '8px'; div.style.marginBottom = '8px'; div.style.alignItems = 'center';
+                div.innerHTML = `<input type="text" value="${escapeHtml(d.name)}" data-dname="${i}" placeholder="Название" style="flex:1; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"><input type="text" value="${escapeHtml(d.value)}" data-dval="${i}" placeholder="Отделяемое" style="flex:1; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"><input type="date" value="${d.date}" data-ddate="${i}" style="width:120px; padding:8px; border-radius:8px;"><button data-ddel="${i}" style="background:none; font-size:18px; cursor:pointer;">🗑️</button>`;
+                container.appendChild(div);
+            });
+            document.querySelectorAll('[data-dname]').forEach(inp => inp.onchange = (e) => { notes.vitals.drains[parseInt(e.target.dataset.dname)].name = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-dval]').forEach(inp => inp.onchange = (e) => { notes.vitals.drains[parseInt(e.target.dataset.dval)].value = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-ddate]').forEach(inp => inp.onchange = (e) => { notes.vitals.drains[parseInt(e.target.dataset.ddate)].date = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-ddel]').forEach(btn => btn.onclick = () => { notes.vitals.drains.splice(parseInt(btn.dataset.ddel), 1); renderDrains(); saveToLocal(); });
+        }
+        
+        function renderCustom() {
+            let container = document.getElementById('customList'); if(!container) return;
+            container.innerHTML = '';
+            notes.vitals.customFields.forEach((f, i) => {
+                let div = document.createElement('div'); div.style.display = 'flex'; div.style.gap = '8px'; div.style.marginBottom = '8px'; div.style.alignItems = 'center';
+                div.innerHTML = `<input type="text" value="${escapeHtml(f.name)}" data-fname="${i}" placeholder="Название" style="flex:1; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"><input type="text" value="${escapeHtml(f.value)}" data-fval="${i}" placeholder="Значение" style="flex:1; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"><input type="date" value="${f.date}" data-fdate="${i}" style="width:120px; padding:8px; border-radius:8px;"><button data-fdel="${i}" style="background:none; font-size:18px; cursor:pointer;">🗑️</button>`;
+                container.appendChild(div);
+            });
+            document.querySelectorAll('[data-fname]').forEach(inp => inp.onchange = (e) => { notes.vitals.customFields[parseInt(e.target.dataset.fname)].name = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-fval]').forEach(inp => inp.onchange = (e) => { notes.vitals.customFields[parseInt(e.target.dataset.fval)].value = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-fdate]').forEach(inp => inp.onchange = (e) => { notes.vitals.customFields[parseInt(e.target.dataset.fdate)].date = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-fdel]').forEach(btn => btn.onclick = () => { notes.vitals.customFields.splice(parseInt(btn.dataset.fdel), 1); renderCustom(); saveToLocal(); });
+        }
+        
+        function renderResearch() {
+            let tbody = document.getElementById('researchBody'); if(!tbody) return;
+            tbody.innerHTML = '';
+            notes.research.forEach((r, i) => {
+                let row = tbody.insertRow();
+                row.innerHTML = `<td><input type="date" data-rd="${i}" value="${r.date || ''}"></td>
+                                 <td><input type="text" class="research-input" data-rn="${i}" value="${escapeHtml(r.name)}" placeholder="Название исследования"></td>
+                                 <td><input type="text" data-rr="${i}" value="${escapeHtml(r.result)}" placeholder="Результат"></td>
+                                 <td><button data-rdone="${i}" class="btn-table">${r.done ? '✅' : '◻'}</button></td>
+                                 <td><button data-rdel="${i}" class="btn-table">🗑️</button></td>`;
+            });
+            
+            document.querySelectorAll('[data-rd]').forEach(inp => inp.onchange = (e) => { notes.research[parseInt(e.target.dataset.rd)].date = e.target.value; saveToLocal(); renderWorkspace(); });
+            document.querySelectorAll('[data-rn]').forEach(inp => {
+                setupAutocomplete(inp, researchHistory, (val) => { notes.research[parseInt(inp.dataset.rn)].name = val; saveToLocal(); });
+                inp.onchange = (e) => { let idx = parseInt(e.target.dataset.rn); notes.research[idx].name = e.target.value; addToHistory(researchHistory, e.target.value); saveToLocal(); renderWorkspace(); };
+            });
+            document.querySelectorAll('[data-rr]').forEach(inp => inp.onchange = (e) => { notes.research[parseInt(e.target.dataset.rr)].result = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-rdone]').forEach(btn => btn.onclick = () => { let idx = parseInt(btn.dataset.rdone); notes.research[idx].done = !notes.research[idx].done; saveToLocal(); renderResearch(); renderWorkspace(); });
+            document.querySelectorAll('[data-rdel]').forEach(btn => btn.onclick = () => { notes.research.splice(parseInt(btn.dataset.rdel), 1); saveToLocal(); renderResearch(); renderWorkspace(); });
+        }
+        
+        function renderPresc() {
+            let tbody = document.getElementById('prescBody'); if(!tbody) return;
+            tbody.innerHTML = '';
+            notes.prescriptions.forEach((p, i) => {
+                let row = tbody.insertRow();
+                row.innerHTML = `<td><input type="text" class="presc-input" data-pm="${i}" value="${escapeHtml(p.medicine)}" placeholder="Название препарата"></td>
+                                 <td><input type="text" data-pd="${i}" value="${escapeHtml(p.dosage)}" placeholder="Дозировка"></td>
+                                 <td><input type="date" data-pe="${i}" value="${p.endDate || ''}"></td>
+                                 <td><button data-pdone="${i}" class="btn-table">${p.done ? '✅' : '◻'}</button></td>
+                                 <td><button data-pdel="${i}" class="btn-table">🗑️</button></td>`;
+            });
+            
+            document.querySelectorAll('[data-pm]').forEach(inp => {
+                setupAutocomplete(inp, prescriptionHistory, (val) => { notes.prescriptions[parseInt(inp.dataset.pm)].medicine = val; saveToLocal(); });
+                inp.onchange = (e) => { let idx = parseInt(e.target.dataset.pm); notes.prescriptions[idx].medicine = e.target.value; addToHistory(prescriptionHistory, e.target.value); saveToLocal(); renderWorkspace(); };
+            });
+            document.querySelectorAll('[data-pd]').forEach(inp => inp.onchange = (e) => { notes.prescriptions[parseInt(e.target.dataset.pd)].dosage = e.target.value; saveToLocal(); });
+            document.querySelectorAll('[data-pe]').forEach(inp => inp.onchange = (e) => { notes.prescriptions[parseInt(e.target.dataset.pe)].endDate = e.target.value; saveToLocal(); renderWorkspace(); });
+            document.querySelectorAll('[data-pdone]').forEach(btn => btn.onclick = () => { let idx = parseInt(btn.dataset.pdone); notes.prescriptions[idx].done = !notes.prescriptions[idx].done; saveToLocal(); renderPresc(); renderWorkspace(); });
+            document.querySelectorAll('[data-pdel]').forEach(btn => btn.onclick = () => { notes.prescriptions.splice(parseInt(btn.dataset.pdel), 1); saveToLocal(); renderPresc(); renderWorkspace(); });
+        }
+        
+        renderAnalytics(); renderDrains(); renderCustom(); renderResearch(); renderPresc();
+        
+        document.getElementById('setNormal').onclick = () => { notes.analytics.status = "normal"; notes.analytics.deviations = []; saveToLocal(); renderAnalytics(); };
+        document.getElementById('setAbnormal').onclick = () => { notes.analytics.status = "abnormal"; if(!notes.analytics.deviations.length) notes.analytics.deviations.push({ name: "Лейкоциты", value: "", norm: analyticsReference["Лейкоциты"].norm, comment: "" }); saveToLocal(); renderAnalytics(); };
+        document.getElementById('addDrain').onclick = () => { notes.vitals.drains.push({ name: `Дренаж ${notes.vitals.drains.length+1}`, value: "", date: getToday() }); renderDrains(); saveToLocal(); };
+        document.getElementById('addCustom').onclick = () => { notes.vitals.customFields.push({ name: "", value: "", date: getToday() }); renderCustom(); saveToLocal(); };
+        document.getElementById('addResearch').onclick = () => { notes.research.push({ date: "", name: "", result: "", done: false }); renderResearch(); saveToLocal(); };
+        document.getElementById('addPresc').onclick = () => { notes.prescriptions.push({ medicine: "", dosage: "", endDate: "", done: false }); renderPresc(); saveToLocal(); };
+        document.getElementById('saveBtn').onclick = () => {
+            notes.complaints = document.getElementById('complaints').value;
+            notes.vitals.maxAD = document.getElementById('ad').value; notes.vitals.maxADDate = document.getElementById('adDate').value;
+            notes.vitals.maxTemp = document.getElementById('temp').value; notes.vitals.maxTempDate = document.getElementById('tempDate').value;
+            notes.vitals.heartRate = document.getElementById('heartRate').value;
+            notes.vitals.spo2 = document.getElementById('spo2').value;
+            notes.vitals.diuresis = document.getElementById('diuresis').value; notes.vitals.diuresisDate = document.getElementById('diuresisDate').value;
+            notes.treatment = document.getElementById('treatment').value; notes.doctorNotes = document.getElementById('doctorNotes').value;
+            saveToLocal(); modal.remove(); renderWorkspace();
+        };
+        document.getElementById('closeBtn').onclick = () => modal.remove();
+    }
+    
+    function escapeHtml(s) { if(!s) return ''; return s.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+    
+    function renderWorkspace() {
+        let container = document.getElementById('workspace');
+        container.innerHTML = ''; container.style.position = 'relative'; container.style.minHeight = '800px';
+        rooms.forEach(room => {
+            let div = document.createElement('div'); div.className = 'room';
+            div.style.cssText = `position:absolute; left:${room.x}px; top:${room.y}px; width:${room.width}px; height:${room.height}px;`;
+            div.dataset.roomId = room.id;
+            div.innerHTML = `<div class="room-header"><span class="room-name">🏥 ${escapeHtml(room.name)}</span><div class="room-controls"><button class="icon-btn" data-action="addBed">🛏️+</button><button class="icon-btn" data-action="deleteRoom">🗑️</button></div></div><div class="beds-floor" style="height:calc(100% - 65px); position:relative;"><div class="beds-container" style="position:relative; width:100%; height:100%;"></div></div><div class="resize-handle"></div>`;
+            let bedsContainer = div.querySelector('.beds-container');
+            room.beds.forEach(bed => {
+                let bedDiv = document.createElement('div'); bedDiv.className = 'bed';
+                bedDiv.style.cssText = `position:absolute; left:${bed.x}px; top:${bed.y}px; width:140px;`;
+                bedDiv.dataset.bedId = bed.id; bedDiv.dataset.roomId = room.id;
+                let hasPatient = bed.patient?.fio;
+                let notifications = hasPatient ? getNotifications(bed.patient) : { green: 0, yellow: false, red: false };
+                
+                let notificationHtml = '';
+                if(notifications.green > 0) notificationHtml += `<div class="notification-badge notification-green">${notifications.green}</div>`;
+                if(notifications.yellow) notificationHtml += `<div class="notification-badge notification-yellow" style="right: ${notifications.green > 0 ? '35px' : '-10px'};">!</div>`;
+                if(notifications.red) notificationHtml += `<div class="notification-badge notification-red" style="right: ${notifications.green > 0 ? (notifications.yellow ? '60px' : '35px') : (notifications.yellow ? '35px' : '-10px')};">!</div>`;
+                
+                bedDiv.innerHTML = notificationHtml + `<div class="bed-number">🛏️ Койка ${bed.id}</div><div class="${hasPatient ? 'bed-patient' : 'bed-empty'}">${hasPatient ? escapeHtml(bed.patient.fio) : 'Свободно'}</div><button class="bed-btn" data-action="editPatient">${hasPatient ? '📋 Карта' : '➕ Пациент'}</button><button class="delete-bed" data-action="deleteBed">✖</button>`;
+                bedsContainer.appendChild(bedDiv);
+                if(hasPatient) bedDiv.querySelector('.bed-patient').addEventListener('mouseenter', e => showTooltip(e, bed.patient));
+                if(hasPatient) bedDiv.querySelector('.bed-patient').addEventListener('mouseleave', () => hideTooltip());
+                bedDiv.addEventListener('mousedown', (e) => {
+                    if(e.target.classList.contains('bed-btn') || e.target.classList.contains('delete-bed') || e.target.classList.contains('bed-patient')) return;
+                    e.preventDefault();
+                    let startX = e.clientX, startY = e.clientY, startLeft = bed.x, startTop = bed.y;
+                    let move = (me) => { 
+                        bed.x = Math.max(5, Math.min(room.width-150, startLeft + me.clientX - startX)); 
+                        bed.y = Math.max(5, Math.min(room.height-100, startTop + me.clientY - startY)); 
+                        bedDiv.style.left = bed.x + 'px'; 
+                        bedDiv.style.top = bed.y + 'px'; 
+                    };
+                    let up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveToLocal(); };
+                    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+                });
+            });
+            container.appendChild(div);
+            div.querySelector('.room-header').addEventListener('mousedown', (e) => {
+                if(e.target.closest('.icon-btn')) return;
+                e.preventDefault();
+                let startX = e.clientX, startY = e.clientY, startLeft = room.x, startTop = room.y;
+                let move = (me) => { room.x = startLeft + me.clientX - startX; room.y = startTop + me.clientY - startY; div.style.left = room.x + 'px'; div.style.top = room.y + 'px'; };
+                let up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveToLocal(); };
+                document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+            });
+            div.querySelector('.resize-handle').addEventListener('mousedown', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                let startX = e.clientX, startY = e.clientY, startW = room.width, startH = room.height;
+                let move = (me) => { room.width = Math.max(380, startW + me.clientX - startX); room.height = Math.max(280, startH + me.clientY - startY); div.style.width = room.width + 'px'; div.style.height = room.height + 'px'; renderWorkspace(); };
+                let up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveToLocal(); };
+                document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+            });
+            div.querySelector('[data-action="addBed"]')?.addEventListener('click', () => addBedToRoom(room.id));
+            div.querySelector('[data-action="deleteRoom"]')?.addEventListener('click', () => removeRoom(room.id));
+            div.querySelectorAll('[data-action="editPatient"]').forEach(btn => { let bedId = parseInt(btn.closest('.bed').dataset.bedId); btn.addEventListener('click', () => addPatientToBed(room.id, bedId, true)); });
+            div.querySelectorAll('[data-action="deleteBed"]').forEach(btn => { let bedId = parseInt(btn.closest('.bed').dataset.bedId); btn.addEventListener('click', () => removeBed(room.id, bedId)); });
+        });
+        updateStats();
+    }
+    
+    document.getElementById('addRoomBtn').addEventListener('click', addRoom);
+    loadData();
+    renderWorkspace();
+</script>
+</body>
+</html>
